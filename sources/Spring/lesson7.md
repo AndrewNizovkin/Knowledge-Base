@@ -43,6 +43,37 @@ HTTP-запросы для выполнения различных задач б
 `Authentication Provider` – компонент в Spring Security, который определяет, как
 пользователи будут аутентифицированы
 
+## Виды атак
+
+Некоторые из них:
+
+1. CSRF (межсайтовая подделка запроса): Это атака, при которой
+злоумышленник заставляет жертву выполнить нежелательные функции на
+веб-сайте, в котором они аутентифицированы. Spring Security предотвращает
+атаки CSRF, используя синхронный маркер, который проверяется с каждым
+запросом на изменение состояния.
+
+2. XSS (межсайтовый скриптинг): Это атака, при которой злоумышленник
+вставляет злонамеренный скрипт в веб-страницу, который затем
+выполняется в браузере жертвы. Хотя защита от XSS обычно включает
+эскейпинг и проверку входных данных на стороне сервера и клиента, Spring
+Security предоставляет дополнительные заголовки безопасности, которые
+помогают защитить от определенных видов атак XSS.
+
+3. SQL-инъекции: Это атака, при которой злоумышленник вставляет
+злонамеренные SQL-запросы в ввод пользователя, который затем
+выполняется в базе данных. В то время как защита от SQL-инъекций в
+основном связана с валидацией входных данных и использованием
+параметризованных запросов или ORM, Spring Security также помогает
+уменьшить риск, обеспечивая хорошие практики аутентификации и
+авторизации.
+
+4. Атаки с перехватом сессии (Session Hijacking): Злоумышленник может
+попытаться перехватить сессию пользователя и использовать ее для доступа
+к системе. Spring Security предоставляет механизмы для управления и
+защиты сессий, включая защиту от фиксации сессии и механизмы для
+автоматического выхода из системы.
+
 ## Принципы безопасности.
 
 1. `Минимальные привилегии`: Принцип минимальных привилегий говорит о
@@ -70,7 +101,7 @@ HTTP-запросы для выполнения различных задач б
 любой системе. Поэтому важно регулярно обновлять и применять патчи к
 вашему приложению и его зависимостям.
 
-### Spring Security
+## Spring Security
 
 это фреймворк безопасности для Java-приложений.
 
@@ -183,36 +214,99 @@ public class HelloController {
 Если вы введете имя пользователя “user” и пароль “password”, вы должны увидеть
 сообщение “Hello, world!
 
-## Виды атак
+### Базовая авторизация на основе ролей и пользовательской формой авторизации.
 
-Некоторые из них:
+`InMemoryUserDetailsManager` создаёт в памяти пользователей (используется только для демонстрации).
+Разделение доступа на основе ролей (RBAC(Role-Based Access Control)) реализуется 
+последоветельным применением метода `requestMatchers()`.
+Каждый метод requestMatchers() рассматривается по порядку, и применя-
+ется только первое совпадение. Поэтому порядок, в котором они появляют-
+ся в вашем файле конфигурации, важен. Это подразумевает, что только по-
+следний метод requestMatchers() может использовать путь, соответствующий
+каждому запросу. Если вы не будете следовать этому правилу, Spring Security
+выдаст ошибку
 
-1. CSRF (межсайтовая подделка запроса): Это атака, при которой
-злоумышленник заставляет жертву выполнить нежелательные функции на
-веб-сайте, в котором они аутентифицированы. Spring Security предотвращает
-атаки CSRF, используя синхронный маркер, который проверяется с каждым
-запросом на изменение состояния.
+В нижеприведенном примере используется пользовательская форма аутентификация.
 
-2. XSS (межсайтовый скриптинг): Это атака, при которой злоумышленник
-вставляет злонамеренный скрипт в веб-страницу, который затем
-выполняется в браузере жертвы. Хотя защита от XSS обычно включает
-эскейпинг и проверку входных данных на стороне сервера и клиента, Spring
-Security предоставляет дополнительные заголовки безопасности, которые
-помогают защитить от определенных видов атак XSS.
+```java
+@Configuration
+@EnableWebSecurity
+public class SecurityConfig {
 
-3. SQL-инъекции: Это атака, при которой злоумышленник вставляет
-злонамеренные SQL-запросы в ввод пользователя, который затем
-выполняется в базе данных. В то время как защита от SQL-инъекций в
-основном связана с валидацией входных данных и использованием
-параметризованных запросов или ORM, Spring Security также помогает
-уменьшить риск, обеспечивая хорошие практики аутентификации и
-авторизации.
+	@Bean
+	public InMemoryUserDetailsManager userDetailsService() {
+		UserDetails user = User.withDefaultPasswordEncoder()
+				.username("user")
+				.password("user")
+				.roles("USER")
+				.build();
 
-4. Атаки с перехватом сессии (Session Hijacking): Злоумышленник может
-попытаться перехватить сессию пользователя и использовать ее для доступа
-к системе. Spring Security предоставляет механизмы для управления и
-защиты сессий, включая защиту от фиксации сессии и механизмы для
-автоматического выхода из системы.
+		UserDetails admin = User.withDefaultPasswordEncoder()
+				.username("admin")
+				.password("admin")
+				.roles("ADMIN")
+				.build();
+
+		UserDetails user1 = User.withDefaultPasswordEncoder()
+				.username("user1@example.com")
+				.password("user1")
+				.roles("USER")
+				.build();
+
+		UserDetails admin1 = User.withDefaultPasswordEncoder()
+				.username("admin1@example.com")
+				.password("admin1")
+				.roles("USER", "ADMIN")
+				.build();
+
+		return new InMemoryUserDetailsManager(user, admin, user1, admin1);
+	}
+
+	@Bean
+	public SecurityFilterChain filterChain(HttpSecurity http) throws Exception {
+		http
+				.authorizeHttpRequests( authz -> authz
+						.requestMatchers("/resources/**").permitAll()
+						.requestMatchers("/webjars/**").permitAll()
+						.requestMatchers("/").hasAnyRole("ANONYMOUS", "USER")
+						.requestMatchers("/login/*").hasAnyRole("ANONYMOUS", "USER")
+						.requestMatchers("/logout/*").hasAnyRole("ANONYMOUS", "USER")
+						.requestMatchers("/admin/**").hasRole("ADMIN")
+						.requestMatchers("/events/**").hasRole("ADMIN")
+						.requestMatchers("/**").hasRole("USER")
+				)
+				.formLogin(form -> form
+						.loginPage("/login/form")
+						.loginProcessingUrl("/login")
+						.failureUrl("/login/form?error")
+						.usernameParameter("username")
+						.passwordParameter("password")
+						.permitAll()
+				).logout(form -> form
+						.logoutUrl("/logout")
+						.logoutSuccessUrl("/login/form?logout")
+						.permitAll()
+				)
+				.csrf(AbstractHttpConfigurer::disable);
+		// For H2 Console
+		http.headers(headers -> headers.frameOptions(FrameOptionsConfig::disable));
+		return http.build();
+	}
+
+} 
+
+```
+
+### Авторизация на основе выражений
+
+Spring Security может использовать Spring Expression Language (SpEL), чтобы определить, есть ли у пользователя авторизация.
+Для конфигурации Java доступен `WebExpressionAuthorizationManager` , который
+поможет использовать устаревший SpEL:
+
+```java
+.requestMatchers("/").access(new
+WebExpressionAuthorizationManager("hasAnyRole('ANONYMOUS', 'USER')"))
+```
 
 ## Обработка HTTP-запроса 
 
